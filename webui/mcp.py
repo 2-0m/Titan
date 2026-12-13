@@ -231,9 +231,14 @@ class Server:
 def _subst(args):
  ws=str(os.environ.get("PS_WORKSPACE",""));return[str(a).replace("{workspace}",ws or ".")for a in args]
 _VISION=re.compile(r"(gpt-4o|gpt-4\.1|gpt-4-turbo|gpt-5|chatgpt-4o|\bo[134](?:-|$)|claude-(?:3|4|5|sonnet|opus|haiku|fable)|gemini|gemma-?3|llava|bakllava|" r"minicpm-v|qwen[0-9.]*-?vl|qwen2\.5-?omni|pixtral|llama-?3\.2-?(?:11|90)b|llama-?4|internvl|moondream|vision|-vl\b|mistral-(?:small-3|medium)|grok-(?:2-vision|4))",re.I);_AUDIO=re.compile(r"(gpt-4o-(?:audio|realtime|mini-audio)|gpt-audio|gemini|qwen[0-9.]*-?omni|voxtral|whisper)",re.I);_VIDEO=re.compile(r"(gemini|qwen[0-9.]*-?omni|qwen[0-9.]*-?vl)",re.I)
-def detect_modalities(model:str,override=None)->list:
+OFFICIAL_MODS={"fanuonai":["text","image"],"anthropic":["text","image"],"gemini":["text","image","audio","video"],"deepseek":["text"]}
+def detect_modalities(model:str,override=None,prov=None)->list:
  if isinstance(override,list)and override:
   return sorted({m for m in override if m in("text","image","audio","video")}|{"text"})
+ if prov=="fanuonai" and str(model or "").lower().startswith("ice"):
+  return["text"]
+ if prov and prov in OFFICIAL_MODS:
+  return list(OFFICIAL_MODS[prov])
  m=["text"]
  if _VISION.search(model or ""):m.append("image")
  if _AUDIO.search(model or ""):m.append("audio")
@@ -372,9 +377,3 @@ def manager(read_config=None)->WebMcp:
   if _MGR is None:
    _MGR=WebMcp(read_config)
   return _MGR
-CATALOG=[{"id":"youtube-transcript","name":"YouTube Transcript","icon":"youtube","desc":"Read the captions/transcript of any YouTube video","command":"npx","args":["-y","@kimtaeyoon83/mcp-server-youtube-transcript"],"env":[],"needs":"Node.js"},{"id":"youtube","name":"YouTube Data","icon":"youtube","desc":"Search videos, channels, playlists, comments and stats","command":"npx","args":["-y","zubeid-youtube-mcp-server"],"env":[{"key":"YOUTUBE_API_KEY","label":"YouTube Data API key","secret":True}],"needs":"Node.js"},{"id":"fetch","name":"Fetch","icon":"globe","desc":"Download any web page and turn it into clean text","command":"uvx","args":["mcp-server-fetch"],"env":[],"needs":"uv"},{"id":"filesystem","name":"Filesystem","icon":"folder","desc":"Read and write files inside the project folder","command":"npx","args":["-y","@modelcontextprotocol/server-filesystem","{workspace}"],"env":[],"needs":"Node.js"},{"id":"github","name":"GitHub","icon":"github","desc":"Repos, issues, pull requests and code search","command":"npx","args":["-y","@modelcontextprotocol/server-github"],"env":[{"key":"GITHUB_PERSONAL_ACCESS_TOKEN","label":"GitHub token","secret":True}],"needs":"Node.js"},{"id":"brave-search","name":"Brave Search","icon":"search","desc":"Web and local search through the Brave API","command":"npx","args":["-y","@modelcontextprotocol/server-brave-search"],"env":[{"key":"BRAVE_API_KEY","label":"Brave Search API key","secret":True}],"needs":"Node.js"},{"id":"playwright","name":"Playwright Browser","icon":"monitor","desc":"Drive a real browser: open pages, click, fill, screenshot","command":"npx","args":["-y","@playwright/mcp@latest"],"env":[],"needs":"Node.js"},{"id":"memory","name":"Knowledge Graph Memory","icon":"brain","desc":"A small graph memory the model can write to and recall","command":"npx","args":["-y","@modelcontextprotocol/server-memory"],"env":[],"needs":"Node.js"},{"id":"sequential-thinking","name":"Sequential Thinking","icon":"list-ordered","desc":"Step-by-step reasoning scratchpad for hard problems","command":"npx","args":["-y","@modelcontextprotocol/server-sequential-thinking"],"env":[],"needs":"Node.js"},{"id":"context7","name":"Context7 Docs","icon":"book-open","desc":"Up-to-date library documentation on demand","command":"npx","args":["-y","@upstash/context7-mcp"],"env":[],"needs":"Node.js"},]
-def catalog()->list:
- have_node,have_uv=bool(shutil.which("npx")),bool(shutil.which("uvx"));out=[]
- for c in CATALOG:
-  ok=have_uv if c["command"]=="uvx" else have_node;out.append({**c,"runtime_ok":ok})
- return out

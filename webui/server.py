@@ -1,5 +1,7 @@
-from __future__ import annotations;import hmac;from.import auth,builder,features,memory;import json;import os;import re;import secrets;import shutil;import subprocess;import sys;import threading;import webbrowser;from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer;from pathlib import Path;from urllib.parse import parse_qs,unquote,urlparse;import base64;from.import chats,database,engine,store;from.store import ApiError;STATIC=Path(__file__).resolve().parent/"static";MAX_BODY=8*1024*1024;MAX_MESSAGE=40_000;ASSETS={"app.js":"application/javascript","extras.js":"application/javascript","feedback.js":"application/javascript","feedback.css":"text/css","app.css":"text/css","app-glass.css":"text/css","titan-logo.svg":"image/svg+xml"};ASSET_DIRS={"fonts":{".woff":"font/woff",".woff2":"font/woff2",".ttf":"font/ttf",".otf":"font/otf"},"animations/loading":{".tgs":"application/gzip"},"animations/step":{".tgs":"application/gzip"},"animations/flow":{".tgs":"application/gzip"},"animations/welcome":{".tgs":"application/gzip"},"animations/think":{".tgs":"application/gzip"}}
+from __future__ import annotations;import hmac;from.import auth,builder,features,memory;import json;import os;import re;import secrets;import shutil;import subprocess;import sys;import threading;import webbrowser;from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer;from pathlib import Path;from urllib.parse import parse_qs,unquote,urlparse;import base64;from.import chats,database,engine,store;from.store import ApiError;STATIC=Path(__file__).resolve().parent/"static";MAX_BODY=12*1024*1024;MAX_MESSAGE=40_000;ASSETS={"app.js":"application/javascript","extras.js":"application/javascript","feedback.js":"application/javascript","feedback.css":"text/css","app.css":"text/css","app-glass.css":"text/css","titan-logo.svg":"image/svg+xml"};ASSET_DIRS={"fonts":{".woff":"font/woff",".woff2":"font/woff2",".ttf":"font/ttf",".otf":"font/otf"},"animations/loading":{".tgs":"application/gzip"},"animations/step":{".tgs":"application/gzip"},"animations/flow":{".tgs":"application/gzip"},"animations/welcome":{".tgs":"application/gzip"},"animations/think":{".tgs":"application/gzip"}}
 def _asset_dir_file(rel):
+ if re.fullmatch(r"providers/[a-z0-9_-]{1,40}/(dark|light)\.svg",rel):
+  f=STATIC/rel;return(f,"image/svg+xml")if f.is_file()else None
  parts=rel.rsplit("/",1)
  if len(parts)!=2 or parts[0]not in ASSET_DIRS or parts[1]in("",".","..")or "\\" in parts[1]:
   return None
@@ -10,7 +12,7 @@ def _cookie_token(headers):
   k,_,v=part.strip().partition("=")
   if k==auth.COOKIE:return v
  return ""
-I18N=Path(__file__).resolve().parent/"frontend"/"src"/"i18";LANG_RX=re.compile(r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,4})?$");RTL={"ar","he","fa","ur","ps","sd","ug","yi","dv","ckb"}
+I18N=Path(__file__).resolve().parent/"i18";LANG_RX=re.compile(r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,4})?$");RTL={"ar","he","fa","ur","ps","sd","ug","yi","dv","ckb"}
 def _lang_file(path):
  f=I18N/path
  if f.suffix!=".json" or not LANG_RX.match(f.stem)or not f.is_file()or f.stat().st_size>1_000_000:return None
@@ -161,6 +163,8 @@ def _build_routes():
    raise ApiError(f"Can't reach HuggingFace: {e}",502)
  @route("POST","/api/local/download")
  def _(m,q,b):return store.start_download(b.get("name"),b.get("file"))
+ @route("POST","/api/local/control")
+ def _(m,q,b):return store.control_download(b.get("name"),b.get("action"))
  @route("GET","/api/local/jobs")
  def _(m,q,b):return list(store.JOBS.values())[-10:]
  @route("GET","/api/features/roll")
@@ -185,6 +189,8 @@ def _build_routes():
  def _(m,q,b):return store.save_skill(m.group(1),b.get("content"))
  @route("DELETE",r"/api/skills/([^/]+)")
  def _(m,q,b):return store.delete_skill(m.group(1))
+ @route("POST","/api/skills-import")
+ def _(m,q,b):return store.import_skills(b.get("filename"),b.get("data"),b.get("files"))
  @route("GET","/api/tools")
  def _(m,q,b):return store.list_tools()
  @route("GET",r"/api/tools/([^/]+)")
@@ -203,11 +209,6 @@ def _build_routes():
  @route("DELETE",r"/api/mcp/([^/]+)")
  def _(m,q,b):
   r=store.delete_mcp(m.group(1));engine.mcp_reload();return r
- @route("GET","/api/mcp-catalog")
- def _(m,q,b):
-  from.import mcp as _mcp;have=set(store._mcp_read()["servers"]);return[{**c,"added":c["id"]in have}for c in _mcp.catalog()]
- @route("PUT",r"/api/modalities/([^/]+)")
- def _(m,q,b):return store.set_modalities(m.group(1),(b or{}).get("mods"))
  @route("GET","/api/memory")
  def _(m,q,b):return memory.все()
  @route("PUT","/api/memory")
@@ -218,15 +219,13 @@ def _build_routes():
  def _(m,q,b):return _пм(memory.изменить,m.group(1),b.get("text"),b.get("topic"))
  @route("DELETE",r"/api/memory/([a-f0-9]{8})")
  def _(m,q,b):return _пм(memory.удалить,m.group(1))
- @route("GET","/api/env")
- def _(m,q,b):return store.list_env()
- @route("PUT","/api/env")
- def _(m,q,b):return store.set_env(b.get("key"),b.get("value"))
- @route("DELETE",r"/api/env/([^/]+)")
- def _(m,q,b):return store.delete_env(m.group(1))
  @route("GET","/api/app/boot")
  def _(m,q,b):
   eng=engine.engine_status();return{"engine":eng,"models":store.list_models(),"local":store.list_local(),"projects":chats.list_projects(),"running":engine.running_ids(),"default_model":engine._default_model(),"link":store.link_status(),"ui_glass":database.settings_get("ui_glass",False)is True}
+ @route("POST","/api/app/presence")
+ def _(m,q,b):
+  from . import engine as _e;import time as _t
+  _e.PRESENCE["in_app"]=not(isinstance(b,dict)and b.get("in_app")is False);_e.PRESENCE["ts"]=_t.time();return{"ok":True}
  @route("GET","/api/prefs")
  def _(m,q,b):return{"ui_glass":database.settings_get("ui_glass",False)is True}
  @route("PUT","/api/prefs")
@@ -542,7 +541,7 @@ def start(root=None,open_browser=True,quiet=False):
   return _state["url"]
  if os.environ.get("DARKPS_WEBUI","1")=="0":
   return None
- store.DATA.mkdir(parents=True,exist_ok=True);want=int(os.environ.get("DARKPS_WEBUI_PORT","8765"));srv,port,token=None,None,_token()
+ store.DATA.mkdir(parents=True,exist_ok=True);store.edit_model_py(add=[(m["name"],m["provider"])for m in store.load()["models"]]);want=int(os.environ.get("DARKPS_WEBUI_PORT","8765"));srv,port,token=None,None,_token()
  for p in list(range(want,want+20))+[0]:
   try:
    cand=_Server(("0.0.0.0",p),Handler)

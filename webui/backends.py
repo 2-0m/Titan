@@ -19,6 +19,20 @@ def _clean(messages,keep_parts=False):
   else:
    out.append({"role":role,"content":_text(content)})
  return out
+def _ev_error(ev):
+ """Error text carried by a stream event or a JSON body, or ''."""
+ if not isinstance(ev,dict):
+  return ""
+ err=ev.get("error")
+ if err:
+  return _raw(ev)
+ if ev.get("object")=="error" or ev.get("type")=="error":
+  return _raw(ev)
+ ch=ev.get("choices")or[]
+ if ch and isinstance(ch[0],dict)and str(ch[0].get("finish_reason")or "").lower()in("error","content_filter_error"):
+  msg=(ch[0].get("delta")or ch[0].get("message")or{}).get("content")
+  return str(msg or _raw(ev))
+ return ""
 def _sse(resp):
  resp.encoding="utf-8";got=False;stray=[]
  for raw in resp.iter_lines(chunk_size=1,decode_unicode=True):
@@ -89,6 +103,13 @@ def native_default(cfg,model):
   return None
  n=str(model).lower()
  return "medium"if("opus-5-5"in n or"haiku-5-5"in n or n.startswith("gpt-5")or re.match(r"^o\d",n))and"medium"in lv else("high"if"high"in lv else lv[0])
+LAST_USAGE={}
+def _note_usage(u):
+ try:
+  n=u.get('completion_tokens',u.get('output_tokens'))
+  if isinstance(n,int)and n>0:LAST_USAGE['out']=n
+ except Exception:
+  pass
 def _openai(cfg,model,messages):
  import requests;base=(cfg.get("base_url")or "https://api.openai.com/v1").rstrip("/");headers={"Content-Type":"application/json"}
  if cfg.get("api_key"):
@@ -104,15 +125,20 @@ def _openai(cfg,model,messages):
  if "json" in(r.headers.get("content-type")or "")and "event-stream" not in(r.headers.get("content-type")or ""):
   r.encoding="utf-8";raw_body=r.text
   try:
-   data=json.loads(raw_body);txt=((data.get("choices")or[{}])[0].get("message")or{}).get("content")
+   data=json.loads(raw_body);txt=((data.get("choices")or[{}])[0].get("message")or{}).get("content");bad=_ev_error(data)
   except Exception:
-   txt=None
+   txt=None;bad=""
+  if bad:
+   raise RuntimeError(bad)
   if txt:
    yield txt;return
   raise RuntimeError(raw_body)
  for ev in _sse(r):
-  if ev.get("error"):
-   raise RuntimeError(_raw(ev))
+  bad=_ev_error(ev)
+  if bad:
+   raise RuntimeError(bad)
+  if isinstance(ev.get("usage"),dict):
+   _note_usage(ev["usage"])
   choices=ev.get("choices")or[]
   if not choices:
    continue
@@ -173,6 +199,8 @@ def _anthropic(cfg,model,messages):
   t=ev.get("type")
   if t=="error":
    raise RuntimeError(_raw(ev))
+  if t=="message_delta":
+   _note_usage(ev.get("usage")or{})
   if t=="content_block_delta":
    d=ev.get("delta")or{}
    if d.get("type")=="thinking_delta" and d.get("thinking"):
@@ -221,15 +249,18 @@ def _fanuonai(cfg,model,messages):
   if "event-stream" not in ct and "json" in ct:
    r.encoding="utf-8";body=r.text
    try:
-    d=json.loads(body);txt=((d.get("choices")or[{}])[0].get("message")or{}).get("content")
+    d=json.loads(body);txt=((d.get("choices")or[{}])[0].get("message")or{}).get("content");bad=_ev_error(d)
    except Exception:
-    txt=None
+    txt=None;bad=""
+   if bad:
+    raise RuntimeError(bad)
    if txt:
     yield txt;return
    raise RuntimeError(body)
   for ev in _sse(r):
-   if ev.get("error"):
-    raise RuntimeError(_raw(ev))
+   bad=_ev_error(ev)
+   if bad:
+    raise RuntimeError(bad)
    ch=ev.get("choices")
    if not ch:
     raise RuntimeError(_raw(ev))
@@ -242,6 +273,14 @@ def _fanuonai(cfg,model,messages):
   for f in opened:
    f.close()
 KINDS={"openai":_openai,"anthropic":_anthropic,"fanuonai":_fanuonai}
+def _report(e):
+ """Remember that the provider call failed, so the engine can stop the run even if a layer above turns the exception into text."""
+ try:
+  from webui import engine;run=getattr(engine._cur,"run",None)
+  if run is not None:
+   run.provider_error=str(e)
+ except Exception:
+  pass
 def stream(provider,model,messages):
  from webui import store;cfg=store.provider_cfg(provider)
  if not cfg:
@@ -249,7 +288,12 @@ def stream(provider,model,messages):
  fn=KINDS.get(cfg.get("kind","openai"))
  if fn is None:
   raise RuntimeError(f"Unknown provider kind: {cfg.get('kind')}")
- yield from fn(cfg,model,messages)
+ try:
+  yield from fn(cfg,model,messages)
+ except GeneratorExit:
+  raise
+ except Exception as e:
+  _report(e);raise
 def list_models(cfg):
  import requests;kind=cfg.get("kind","openai");headers=dict(cfg.get("headers")or{})
  if kind=="fanuonai":

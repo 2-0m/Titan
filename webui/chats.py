@@ -85,6 +85,7 @@ def truncate_from(cid:str,index:int)->dict:
    c["messages"]=c["messages"][:index];c["updated"]=time.time();_write(c)
   return c
 def auto_title(text:str)->str:
+ import re as _q;text=_q.sub(r"\[\[quote\]\][\s\S]*?\[\[/quote\]\]\n?","",text or "")
  t=re.sub(r"\s+"," ",re.sub(r"```.*?```"," ",text or "",flags=re.S)).strip();t=re.sub(r"^(please|pls|\u0644\u0648 \u0633\u0645\u062d\u062a|\u0645\u0646 \u0641\u0636\u0644\u0643|\u0645\u0645\u0643\u0646|\u0627\u0631\u064a\u062f|\u0623\u0631\u064a\u062f|\u0627\u0646\u064a \u0627\u0631\u064a\u062f|\u0627\u0628\u064a|\u0623\u0628\u064a)\s+","",t,flags=re.I)
  if len(t)>30:
   cut=t[:30].rsplit(" ",1)[0];t=(cut or t[:30]).rstrip(" ,.;:-")

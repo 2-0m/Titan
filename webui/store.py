@@ -121,6 +121,7 @@ def sync_models(provider,ids):
    if i not in have:
     cfg["models"].append({"name":i,"provider":provider})
   save(cfg)
+ edit_model_py(add=[(i,provider)for i in ids],remove=[(i,provider)for i in gone])
  M=_model_mod()
  if M is not None:
   M.мс[:]=[x for x in M.мс if not(isinstance(x,(list,tuple))and len(x)>1 and x[1]==provider and x[0]in gone)];known={tuple(x[:2])for x in M.мс if isinstance(x,(list,tuple))}
@@ -168,8 +169,43 @@ def list_models():
   name,prov=str(x[0]),str(x[1])
   if(name,prov)in seen:
    continue
-  seen.add((name,prov));pfile=API_DIR/(prov if prov.endswith(".py")else prov+".py");rows.append({"name":name,"provider":prov,"file_exists":pfile.exists(),"managed":(name,prov)in managed,"default":name==cur,"configured":prov in cfg["providers"],"mods":get_modalities(name),"effort":_native_effort(prov,name)})
+  seen.add((name,prov));pfile=API_DIR/(prov if prov.endswith(".py")else prov+".py");rows.append({"name":name,"provider":prov,"file_exists":pfile.exists(),"managed":(name,prov)in managed,"default":name==cur,"configured":prov in cfg["providers"],"mods":get_modalities(name,prov),"mods_set":bool((database.settings_get("modalities",{})or{}).get(name)),"img_limit":IMAGE_LIMITS.get(prov,10),"effort":_native_effort(prov,name)})
  return rows
+def edit_model_py(add=(),remove=()):
+ import ast
+ f=ROOT/"model.py"
+ with _lock:
+  if not f.is_file():return 0
+  def parse(b):
+   for n in ast.parse(b).body:
+    if isinstance(n,ast.Assign)and isinstance(n.value,ast.List)and any(getattr(t,"id","")=="мс" for t in n.targets):return n.value
+  def at(b,line,col):
+   return sum(len(x)for x in b.splitlines(True)[:line-1])+col
+  def pair(e):
+   v=[getattr(x,"value",None)for x in getattr(e,"elts",[])[:2]];return tuple(v)
+  try:
+   b=f.read_bytes();node=parse(b)
+   if node is None:return 0
+   changed=0;drop=set(remove)
+   for e in reversed(node.elts):
+    if pair(e)not in drop:continue
+    s=at(b,e.lineno,e.col_offset);t=at(b,e.end_lineno,e.end_col_offset);m=re.match(rb"[ \t]*,?",b[t:]);t+=m.end();ls=b.rfind(b"\n",0,s)+1;tail=re.match(rb"[ \t]*(#[^\n]*)?\r?\n",b[t:])
+    if tail and not b[ls:s].strip():s,t=ls,t+tail.end()
+    b=b[:s]+b[t:];changed+=1
+   node=parse(b);have={pair(e)for e in node.elts};new=[p for p in dict.fromkeys(add)if p not in have]
+   if new:
+    if node.elts:
+     last=node.elts[-1];t=at(b,last.end_lineno,last.end_col_offset)
+     if not re.match(rb"\s*(#[^\n]*\n\s*)*,",b[t:]):b=b[:t]+b","+b[t:]
+    node=parse(b);end=at(b,node.end_lineno,node.end_col_offset)-1;ls=b.rfind(b"\n",0,end)+1;rows="".join(f"    ({m!r}, {p!r}), # - {p}.py\n" for m,p in new).encode()
+    if b[ls:end].strip():b=b[:end]+b"\n"+rows+b[end:]
+    else:b=b[:ls]+rows+b[ls:]
+    changed+=len(new)
+   if changed:
+    parse(b);tmp=f.with_name("model.py.tmp");tmp.write_bytes(b);os.replace(tmp,f)
+   return changed
+  except(OSError,SyntaxError,ValueError):
+   return 0
 def add_model(name,provider):
  name=str(name or "").strip();provider=str(provider or "").strip()
  if not MODEL_RE.match(name):
@@ -181,6 +217,7 @@ def add_model(name,provider):
   if any(m["name"]==name and m["provider"]==provider for m in cfg["models"]):
    raise ApiError("Model already added")
   cfg["models"].append({"name":name,"provider":provider});save(cfg)
+ edit_model_py(add=[(name,provider)])
  M=_model_mod()
  if M is not None and not any(isinstance(x,(list,tuple))and tuple(x[:2])==(name,provider)for x in M.мс):
   M.мс.append((name,provider))
@@ -188,10 +225,9 @@ def add_model(name,provider):
 def delete_model(name,provider,_cfg=None):
  with _lock:
   cfg=_cfg or load();before=len(cfg["models"]);cfg["models"]=[m for m in cfg["models"]if not(m["name"]==name and m["provider"]==provider)]
-  if len(cfg["models"])==before:
-   raise ApiError("Built-in model (model.py), can't remove it here",400)
-  if False:
-   pass
+  gone=edit_model_py(remove=[(name,provider)])
+  if len(cfg["models"])==before and not gone:
+   raise ApiError("Could not remove this model from model.py",400)
   save(cfg)
  M=_model_mod()
  if M is not None:
@@ -379,7 +415,7 @@ def list_gguf(repo):
   raise ApiError("Bad repo")
  r=requests.get(f"{_hf_base()}/api/models/{repo}",params={"blobs":"true"},headers=_hf_headers(),timeout=25)
  if r.status_code in(401,403):
-  raise ApiError("Repo needs HF_TOKEN (set it in Environment)",401)
+  raise ApiError("Repo needs HF_TOKEN",401)
  if r.status_code==404:
   raise ApiError("Repo not found",404)
  r.raise_for_status();files=[]
@@ -399,6 +435,8 @@ def start_download(name,file):
  repo=entry.ссылка
  if any(j["name"]==name and j["status"]=="running" for j in JOBS.values()):
   raise ApiError("Already downloading")
+ for _k in [k for k,j in JOBS.items()if j["name"]==name and j["status"]in("paused","cancelled","error","done")]:
+  JOBS.pop(_k,None)
  files={f["file"]:f for f in list_gguf(repo)}
  if file not in files:
   raise ApiError("File not in the repo")
@@ -419,12 +457,20 @@ def start_download(name,file):
      have=0
     job["total"]=have+int(r.headers.get("content-length")or info["size"]or 0);job["done"]=have;t0,last=time.monotonic(),have
     with part.open("ab" if have else "wb")as f:
-     for chunk in r.iter_content(chunk_size=1024*1024):
+     for chunk in r.iter_content(chunk_size=256*1024):
+      if job.get("ctl"):
+       break
       if not chunk:
        continue
       f.write(chunk);job["done"]+=len(chunk);dt=time.monotonic()-t0
       if dt>=1:
        job["speed"]=(job["done"]-last)/dt;t0,last=time.monotonic(),job["done"]
+   if job.get("ctl")=="pause":
+    job["status"]="paused";job["speed"]=0;return
+   if job.get("ctl")=="cancel":
+    try:part.unlink()
+    except OSError:pass
+    job["status"]="cancelled";job["speed"]=0;return
    os.replace(part,dest)
    if not _valid_gguf(dest):
     raise RuntimeError("Downloaded file is not a valid GGUF")
@@ -432,6 +478,22 @@ def start_download(name,file):
   except Exception as e:
    job["status"]="error";job["error"]=str(e)
  threading.Thread(target=work,daemon=True).start();return{"ok":True,"job":jid}
+def control_download(name,action):
+ job=next((j for j in reversed(list(JOBS.values()))if j["name"]==name and j["status"]in("running","paused")),None)
+ if job is None:
+  raise ApiError("No active download")
+ if action=="pause" and job["status"]=="running":
+  job["ctl"]="pause"
+ elif action=="cancel":
+  if job["status"]=="paused":
+   try:(LOCAL_CACHE/name/(job["file"]+".part")).unlink()
+   except OSError:pass
+   job["status"]="cancelled"
+  else:
+   job["ctl"]="cancel"
+ else:
+  raise ApiError("Bad action")
+ return{"ok":True}
 def _front(text):
  meta={}
  if text.startswith("---"):
@@ -449,6 +511,18 @@ def _reload_skills():
  except Exception:
   pass
  return False
+_SKILL_ROWS={}
+def _skill_row(p):
+ st=p.stat();key=(st.st_mtime_ns,st.st_size);hit=_SKILL_ROWS.get(str(p))
+ if hit and hit[0]==key:return hit[1]
+ with p.open(encoding="utf-8",errors="replace")as f:head=f.read(1500)
+ meta=_front(head);desc=meta.get("description","")
+ if not desc:
+  for line in head.splitlines():
+   line=line.strip().lstrip("#").strip()
+   if line and not line.startswith("---"):
+    desc=line[:200];break
+ row={"name":p.stem,"description":desc[:200],"custom":False,"size":st.st_size};_SKILL_ROWS[str(p)]=(key,row);return row
 def list_skills():
  saved={x["name"]:x for x in database.skill_list()};rows=[]
  for name,item in sorted(saved.items(),key=lambda x:x[0].lower()):
@@ -456,20 +530,14 @@ def list_skills():
  for p in sorted(SKILLS_DIR.glob("*.md")):
   if p.name.startswith(".")or p.name.lower()=="readme.md" or p.stem in saved:
    continue
-  try:head=p.read_text(encoding="utf-8",errors="replace")[:1500]
+  try:row=_skill_row(p)
   except Exception:continue
-  meta=_front(head);desc=meta.get("description","")
-  if not desc:
-   for line in head.splitlines():
-    line=line.strip().lstrip("#").strip()
-    if line and not line.startswith("---"):
-     desc=line[:200];break
-  rows.append({"name":p.stem,"description":desc[:200],"custom":False,"size":p.stat().st_size})
+  rows.append(row)
  rows.sort(key=lambda x:(not x["custom"],x["name"].lower()));return rows
 def get_skill(name):
  if not SKILL_RE.match(name):raise ApiError("Bad skill name",400)
  saved=database.skill_get(name)
- if saved:return{"name":name,"content":saved["content"],"custom":True}
+ if saved:return{"name":name,"content":saved["content"],"custom":True,"files":skill_bundle(name)}
  p=SKILLS_DIR/f"{name}.md"
  if not p.exists():raise ApiError("Not found",404)
  return{"name":name,"content":p.read_text(encoding="utf-8",errors="replace"),"custom":False}
@@ -487,11 +555,141 @@ def save_skill(name,content):
  database.skill_save(name,content,meta.get("description",""));cfg=load()
  if name not in cfg["custom_skills"]:cfg["custom_skills"].append(name);save(cfg)
  return{"ok":True,"live":_reload_skills()}
+def _skill_slug(x):
+ x=re.sub(r"[^a-z0-9_-]+","-",str(x or "").lower()).strip("-_")[:60]
+ return x if SKILL_RE.match(x or "") else ""
+def _unpack(files,name,raw,total,depth=0):
+ import gzip,io,tarfile,zipfile
+ def put(n,data):
+  n=n.replace("\\","/").lstrip("/");parts=n.split("/")
+  if not n or n.endswith("/")or ".." in parts or "__MACOSX" in parts or parts[-1].startswith("._")or parts[-1]in(".DS_Store","Thumbs.db"):return
+  total[0]+=len(data)
+  if total[0]>80_000_000 or len(files)>=2000:raise ApiError("Archive too big")
+  files[n]=data
+ low=name.lower();stem=re.sub(r"\.(tar\.(gz|bz2|xz)|tgz|tbz2|txz|tar|zip|skill|gz)$","",name,flags=re.I)
+ if low.endswith((".7z",".rar")):raise ApiError("Can't open .7z or .rar here. Zip the folder and upload it again")
+ members=[]
+ if re.search(r"\.(zip|skill)$",low):
+  try:
+   with zipfile.ZipFile(io.BytesIO(raw))as z:
+    for i in z.infolist():
+     if not i.is_dir():
+      if i.file_size>25_000_000:raise ApiError("A file inside the archive is too big")
+      members.append((i.filename,z.read(i)))
+  except ApiError:raise
+  except Exception:
+   if low.endswith(".zip"):raise ApiError("Can't open this archive (damaged or password protected)")
+   put(name,raw);return
+ elif re.search(r"\.(tar|tgz|tbz2|txz|tar\.(gz|bz2|xz))$",low):
+  try:
+   with tarfile.open(fileobj=io.BytesIO(raw))as t:
+    for m in t:
+     if m.isfile():
+      if m.size>25_000_000:raise ApiError("A file inside the archive is too big")
+      members.append((m.name,t.extractfile(m).read()))
+  except ApiError:raise
+  except Exception:raise ApiError("Can't open this archive (damaged?)")
+ elif low.endswith(".gz"):
+  try:data=gzip.GzipFile(fileobj=io.BytesIO(raw)).read(25_000_001)
+  except Exception:raise ApiError("Can't open this archive (damaged?)")
+  if len(data)>25_000_000:raise ApiError("A file inside the archive is too big")
+  put(name[:-3],data);return
+ else:
+  put(name,raw);return
+ base=name.rsplit("/",1)[0]+"/" if "/" in name else ""
+ inner={}
+ for n,data in members:
+  if depth<2 and re.search(r"\.(zip|skill)$",n,re.I):_unpack(inner,n,data,total,depth+1)
+  else:
+   total[0]+=len(data)
+   if total[0]>80_000_000 or len(inner)>=2000:raise ApiError("Archive too big")
+   inner[n]=data
+ wrap=stem.split("/")[-1]
+ for n,data in inner.items():
+  n=n.replace("\\","/").lstrip("/")
+  put(base+(n if "/" in n else wrap+"/"+n),data)
+def import_skills(filename,data_b64,items=None):
+ import base64,hashlib,shutil
+ items=items or [{"name":filename,"data":data_b64}]
+ files={};total=[0];size=0
+ for it in items[:1000]:
+  try:raw=base64.b64decode((it or{}).get("data")or "",validate=False)
+  except Exception:raise ApiError("Bad upload")
+  size+=len(raw)
+  if size>25_000_000:raise ApiError("Too big (max 25 MB)")
+  _unpack(files,str(it.get("name")or "skill").replace("\\","/").lstrip("/"),raw,total)
+ if not files:raise ApiError("Nothing to import: the upload is empty")
+ text_doc=lambda n:re.search(r"\.(md|markdown|txt)$",n,re.I)and n.split("/")[-1].lower()!="readme.md"
+ roots={}
+ for n in files:
+  if n.split("/")[-1].lower()=="skill.md":roots[n.rsplit("/",1)[0]if "/" in n else ""]=n
+ groups=[]
+ def owner(n):
+  d=n
+  while "/" in d:
+   d=d.rsplit("/",1)[0]
+   if d in roots:return d
+  return "" if "" in roots else None
+ if roots:
+  for folder,doc in sorted(roots.items()):
+   groups.append((folder,doc,{n[len(folder)+1 if folder else 0:]:n for n in files if n!=doc and owner(n)==folder}))
+  for n in sorted(files):
+   if owner(n)is None and text_doc(n)and n not in roots.values():groups.append(("",n,{}))
+ elif all(text_doc(n)or n.split("/")[-1].lower()=="readme.md" for n in files)and any(text_doc(n)for n in files):
+  for n in sorted(files):
+   if text_doc(n):groups.append(("",n,{}))
+ else:
+  top={n.split("/")[0]for n in files}
+  folder=top.pop()if len(top)==1 and all("/" in n for n in files)else ""
+  groups.append((folder,None,{n[len(folder)+1 if folder else 0:]:n for n in files}))
+ if len(groups)>100:raise ApiError("Too many skills in one upload (max 100)")
+ first=str(items[0].get("name")or "skill").replace("\\","/").split("/")[-1]
+ stem=re.sub(r"\.[A-Za-z0-9.]{1,8}$","",first)or first
+ ready=[]
+ for folder,doc,res in groups:
+  if doc:text=files[doc].decode("utf-8","replace").lstrip("\ufeff").replace("\r\n","\n")
+  else:
+   readme=next((files[v]for k,v in res.items()if k.lower().startswith("readme")),b"").decode("utf-8","replace").strip()
+   listing="\n".join("- "+k for k in sorted(res)[:200])
+   text=(readme[:100_000]+"\n\n"if readme else "")+"This skill is a set of files uploaded by the user. Read the relevant ones before using them.\n\n"+listing
+  meta=_front(text);dname=doc.split("/")[-1].rsplit(".",1)[0]if doc and doc.split("/")[-1].lower()!="skill.md" else ""
+  label=meta.get("name")or folder.split("/")[-1]or dname or stem
+  name=_skill_slug(meta.get("name"))or _skill_slug(folder.split("/")[-1])or _skill_slug(dname)or _skill_slug(stem)
+  if not name or _reserved(name):name="skill-"+hashlib.sha1(str(label).encode()).hexdigest()[:6]
+  body=text[text.find("\n---",3)+4:]if text.startswith("---")and text.find("\n---",3)>0 else text
+  desc=meta.get("description")or ""
+  if desc in("|",">","|-",">-"):
+   head=text[3:text.find("\n---",3)].split("description:",1)[1].split("\n")[1:];lines=[]
+   for l in head:
+    if l.strip()and not l.startswith((" ","\t")):break
+    lines.append(l.strip())
+   desc=" ".join(x for x in lines if x)
+  if not desc:desc=next((l.strip().lstrip("#").strip()for l in body.splitlines()if l.strip()and l.strip()!="---"),"")
+  if not doc and not readme:desc="%s (%d files)"%(label,len(res))
+  desc=" ".join(desc.split())[:200]or str(label)
+  text=f"---\nname: {name}\ndescription: {desc}\n---\n{body.lstrip(chr(10))}"
+  if len(text)>200_000:raise ApiError(f"'{name}': SKILL.md is too big")
+  if(SKILLS_DIR/f"{name}.md").is_file()and not database.skill_get(name):name=name[:52]+"-custom";text=re.sub(r"(?m)^name: .*$","name: "+name,text,count=1)
+  if any(name==r[0]for r in ready):name=name[:55]+"-"+str(len(ready));text=re.sub(r"(?m)^name: .*$","name: "+name,text,count=1)
+  ready.append((name,text,res))
+ for name,text,res in ready:
+  base=(DATA/"skill_files"/name)
+  shutil.rmtree(base,ignore_errors=True)
+  for rel,src in res.items():
+   p=(base/rel).resolve()
+   if base.resolve()not in p.parents:continue
+   p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(files[src])
+  save_skill(name,text)
+ return{"ok":True,"skills":[r[0]for r in ready]}
+def skill_bundle(name):
+ base=DATA/"skill_files"/name
+ return sorted(p.relative_to(base).as_posix()for p in base.rglob("*")if p.is_file())if SKILL_RE.match(name or "")and base.is_dir()else[]
+
 def delete_skill(name):
  if not SKILL_RE.match(name or ""):raise ApiError("Bad skill name",400)
  saved=database.skill_get(name)
  if not saved:raise ApiError("Core skills can't be deleted",403)
- database.skill_delete(name);cfg=load()
+ database.skill_delete(name);__import__("shutil").rmtree(DATA/"skill_files"/name,ignore_errors=True);cfg=load()
  if name in cfg["custom_skills"]:cfg["custom_skills"].remove(name);save(cfg)
  return{"ok":True,"live":_reload_skills()}
 def _tool_info(path:Path):
@@ -621,8 +819,27 @@ def delete_mcp(name):
    raise ApiError("Not found",404)
   data["servers"].pop(name);database.settings_set("mcp",data)
  return{"ok":True}
-def get_modalities(model):
- from.import mcp as _m;ov=(database.settings_get("modalities",{})or{}).get(model);return _m.detect_modalities(model,ov)
+def _prov_of(model):
+ try:
+  for m in load()["models"]:
+   if m.get("name")==model:
+    p=m.get("provider")or"";k=(provider_cfg(p)or{}).get("kind")
+    return "fanuonai" if k=="fanuonai" else p
+ except Exception:
+  pass
+ return None
+IMAGE_LIMITS={"fanuonai":10,"anthropic":20,"gemini":16,"openai":10}
+def image_limit(model):
+ return IMAGE_LIMITS.get(_prov_of(model) or "",10)
+def get_modalities(model,prov=None):
+ from.import mcp as _m;ov=(database.settings_get("modalities",{})or{}).get(model)
+ if prov is None:prov=_prov_of(model)
+ else:
+  try:
+   if(provider_cfg(prov)or{}).get("kind")=="fanuonai":prov="fanuonai"
+  except Exception:
+   pass
+ return _m.detect_modalities(model,ov,prov)
 def set_modalities(model,mods):
  if not MODEL_RE.match(str(model or "")):
   raise ApiError("Bad model name")
@@ -634,25 +851,6 @@ def set_modalities(model,mods):
    data[model]=[m for m in(mods or[])if m in("text","image","audio","video")]
   database.settings_set("modalities",data)
  return{"ok":True,"mods":get_modalities(model)}
-ENV_HINTS=[("HF_TOKEN","HuggingFace token (gated models, downloads)"),("GITHUB_TOKEN","GitHub token (private repos)"),("DarkPs_N_CTX","Local model context size (default 8192)"),("DarkPs_N_GPU_LAYERS","Local model GPU layers (0 = CPU only)"),("DarkPs_TEMPERATURE","Local model temperature (default 0.7)"),]
-def list_env():
- cfg=load();rows=[]
- for k,v in cfg["env"].items():
-  rows.append({"key":k,"value":mask(str(v)),"set":True})
- have={r["key"]for r in rows};return{"vars":rows,"hints":[{"key":k,"desc":d}for k,d in ENV_HINTS if k not in have]}
-def set_env(key,value):
- if not ENV_RE.match(key or ""):
-  raise ApiError("Bad variable name")
- with _lock:
-  cfg=load()
-  if str(value).startswith("••••"):
-   raise ApiError("Enter the full value")
-  cfg["env"][key]=str(value);save(cfg)
- os.environ[key]=str(value);return{"ok":True}
-def delete_env(key):
- with _lock:
-  cfg=load();cfg["env"].pop(key,None);save(cfg)
- os.environ.pop(key,None);return{"ok":True}
 def overview():
  def has(mod):
   try:
