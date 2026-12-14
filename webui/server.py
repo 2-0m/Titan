@@ -385,7 +385,12 @@ class Handler(BaseHTTPRequestHandler):
   return self._send(404,{"error":"no such endpoint"})
  def _host_ok(self):
   host=(self.headers.get("Host")or "").lower().strip()
-  if host not in self.server.allowed_hosts:return False
+  if host not in self.server.allowed_hosts:
+   try:
+    import ipaddress;h,_,p=host.rpartition(":")
+    if not h or p!=str(self.server.server_address[1]):return False
+    ipaddress.ip_address(h.strip("[]"))
+   except Exception:return False
   origin=self.headers.get("Origin")
   if origin:
    try:

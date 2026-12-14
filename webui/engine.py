@@ -779,7 +779,7 @@ class Run:
   if self.regen:
    last=chat["messages"][-1]if chat["messages"]else None;user_msg=_with_files(user_text,(last or{}).get("attachments"))
   self._chat=chat;sysmsg=self._system_prompt(C,ctx,ws,user_text,model)+"\n\nFILE DELIVERY: no file is attached automatically, ever. To hand files to the user, call the attach_files tool with the exact paths they should receive (or end your FINAL answer with <attach>relative/path, other/path</attach>). It is your decision: attach only what the user needs, or nothing.";self._ws=ws;_EXACT[:]=[(str(ws)+os.sep,""),(str(ROOT)+os.sep,ROOT.name+"/")];_qf=lambda m:{**m,"content":re.sub(r"\[\[quote\]\]([\s\S]*?)\[\[/quote\]\]\n?",lambda x:"[The user highlighted this part of YOUR OWN earlier reply in this chat. You wrote it: answer as its author.]\n\u00ab"+x.group(1)+"\u00bb\n[Their message about it:]\n",m["content"])}if m.get("role")=="user" and isinstance(m.get("content"),str) else m;msgs=[{"role":"system","content":sysmsg+"\n\nQUOTES: text between [[quote]] and [[/quote]] in a user message is an excerpt the user selected from YOUR earlier reply; what follows is their question about it. Never print these markers."}]+history+[{"role":"user","content":user_msg}];msgs=[_qf(m) for m in msgs]
-  last_call=None;stuck=net_err=syn_retry=0;saved_ok=hallu1=hallu2=False;tools_run=0;py_targets=set()
+  last_call=None;stuck=net_err=syn_retry=0;saved_ok=hallu1=hallu2=False;tools_run=0;py_targets=set();plain_seen=[]
   for step in range(MAX_STEPS):
    if self.stop_ev.is_set():
     raise Stopped()
@@ -841,7 +841,7 @@ class Run:
      stuck+=1
      if stuck>=6:raise RuntimeError("Model kept repeating the same command.")
      self.emit("demote");msgs+=[{"role":"assistant","content":raw},{"role":"system","content":"NOT RUN: this is exactly the call you just made and its result is above. Use that result: take the next step or answer with FINAL:."}];continue
-    self.emit("demote");self.emit("close");stuck=0;tools_run+=1;_s0=None if kind in _NOSNAP else _snap(ws);res_name,res,ok,summary=self._tool(C,ctx,ws,kind,ng,py_targets)
+    self.emit("demote");self.emit("close");stuck=0;tools_run+=1;plain_seen.clear();_s0=None if kind in _NOSNAP else _snap(ws);res_name,res,ok,summary=self._tool(C,ctx,ws,kind,ng,py_targets)
     if _s0 is not None:
      for _p,_v in _snap(ws).items():
       if _p not in _s0:self.emit("file",path=_p,action="created")
@@ -867,7 +867,10 @@ class Run:
     continue
    plain=strip_bare(secs["plain"]or D.без_нативн_думания(raw)or "")
    if plain:
-    stuck+=1
+    _pn=re.sub(r"\s+"," ",plain).strip()
+    if plain_seen:
+     answer,self._ntitle=_nt_take(plain);self.blocks[:]=[b for b in self.blocks if not(b.get("type")=="note" and re.sub(r"\s+"," ",str(b.get("text",""))).strip()==_pn)];self.final_text=answer;self._sync_final(answer);return
+    plain_seen.append(_pn);stuck+=1
     if stuck>=8:
      raise RuntimeError("Model stopped acting without finishing or saying it is blocked.")
     self.emit("demote");msgs+=[{"role":"assistant","content":raw},{"role":"system","content":_ОТВ}];continue
