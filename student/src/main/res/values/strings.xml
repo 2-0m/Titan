@@ -11,7 +11,8 @@
     <string name="welcome">رتّب تحاضيرك وراجع ملفاتك على هذا الجهاز. يمكنك تغيير اللغة والمظهر من حسابك.</string>
     <string name="next">متابعة</string>
     <string name="signin">تسجيل الدخول</string>
-    <string name="unavailable">تسجيل الدخول الجامعي غير متاح بعد. لا نطلب بريدك أو كلمة مرورك في هذه النسخة.</string>
+    <string name="unavailable">استخدم دعوة القسم أو تابع محلياً كضيف بدون حساب.</string>
+    <string name="portal">حساب القسم</string>
     <string name="guest">المتابعة كضيف</string>
     <string name="preview">نسخة تجريبية مستقلة</string>
     <string name="local">ضيف · على هذا الجهاز</string>
@@ -52,7 +53,7 @@
     <string name="close">إغلاق</string>
     <string name="limit">وصلت إلى حد 100 تحضير محلي.</string>
     <string name="loading">جارٍ فتح الملف…</string>
-    <string name="version">CSTE Student  ·  0.2</string>
+    <string name="version">CSTE Student  ·  0.3</string>
     <string name="credits">تطبيق طلابي مستقل، غير معتمد رسمياً. مبني ضمن مشروع Titan من DarkPs / FanuonAI. حقوق المطور محفوظة.</string>
     <string name="rights">نسخة معدّلة من Titan ضمن مشروع CSTE Student\nDarkPs / FanuonAI · Ps-NC 1.0\nhttps://github.com/dark-ps/Titan\nhttps://github.com/dark-ps/Titan/blob/main/webui/LICENSE</string>
 </resources>

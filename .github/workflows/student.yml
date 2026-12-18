@@ -1,4 +1,4 @@
-name: P02 student preview
+name: P03 student preview
 on:
   push:
     branches: [develop/cste-student]
@@ -44,7 +44,8 @@ jobs:
           tools="$ANDROID_HOME/build-tools/34.0.0"
           "$tools/apksigner" verify "$apk"
           "$tools/aapt" dump permissions "$apk" | tee permissions.txt
-          if grep -q 'uses-permission' permissions.txt; then exit 1; fi
+          grep -F "android.permission.INTERNET" permissions.txt
+          if grep 'uses-permission' permissions.txt | grep -v 'android.permission.INTERNET'; then exit 1; fi
           unzip -Z1 "$apk" > entries.txt
           if grep -Ei 'backend.zip|chaquopy|^lib/|^assets/' entries.txt; then exit 1; fi
           sha256sum "$apk"
@@ -73,12 +74,22 @@ jobs:
           adb shell svc data disable
           adb shell cmd uimode night no
           adb install "$APK"
-          adb shell am start -W -n app.cste.student.preview/app.cste.student.StudentActivity
+          adb shell am start -W -n app.cste.student.preview.p03/app.cste.student.StudentActivity
           sleep 3
           adb shell dumpsys activity activities | grep -E 'ResumedActivity.*app.cste.student|topResumedActivity.*app.cste.student'
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
+          export CSTE_ENV=test
+          export CSTE_TEST_PASS="$(python -c 'import secrets;print(secrets.token_hex(9))')"
+          echo "::add-mask::$CSTE_TEST_PASS"
+          pushd academic
+          python -m pip install -q -r requirements.txt
+          python -m alembic upgrade head
+          python -c 'from bootstrap import bootstrap; import os; bootstrap("operator",os.environ["CSTE_TEST_PASS"])'
+          python -m uvicorn main:app --host 127.0.0.1 --port 8000 --no-access-log &
+          popd
+          adb reverse tcp:8000 tcp:8000
           python student/smoke.py || { adb logcat -b crash -d | tail -n 40; exit 1; }
       - name: Seal private review copy
         if: hashFiles('student/review.pem') != ''

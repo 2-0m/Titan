@@ -255,6 +255,7 @@ public final class StudentActivity extends Activity {
         boolean intro=page==INTRO;
         LinearLayout panel=hero(R.string.preview,getString(intro?R.string.intro:R.string.signin));
         add(panel,label(getString(intro?R.string.welcome:R.string.unavailable),16,Color.WHITE,false),15);
+        if(!intro) add(panel,button(R.string.portal,false,this::openPortal),14);
         add(panel,button(intro?R.string.next:R.string.guest,true,()->{
             if (intro) render(LOGIN);
             else { prefs.edit().putBoolean("guest",true).apply(); render(HOME); }
@@ -287,8 +288,10 @@ public final class StudentActivity extends Activity {
         add(panel,label(getString(title),19,ink,true),12);
         add(panel,label(getString(detail),16,muted,false),8);
     }
+    private void openPortal() { startActivity(new Intent(this,Portal.class)); }
     private void account() {
         info(R.string.local,R.string.privacy);
+        add(body,button(R.string.portal,true,this::openPortal),12);
         add(body,label(getString(R.string.settings),19,ink,true),20);
         add(body,language(),10);
         add(body,theme(),10);

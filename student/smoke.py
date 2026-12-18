@@ -28,7 +28,7 @@ def screen(label, tap=True, checked=None):
         if attempt==2:
             adb('input','swipe','540','1300','540','450','400')
     if 'tree' in locals():
-        print([node.get('text') for node in tree.iter('node') if node.get('text')])
+        print('visible nodes', len(list(tree.iter('node'))))
     raise RuntimeError('Missing UI: '+label)
 
 screen('متابعة')
@@ -59,3 +59,31 @@ screen('Account')
 screen('Leave guest mode')
 screen('Sign in',False)
 print('Offline guest smoke passed')
+
+# Disposable loopback-only CI server. No credentials are baked into the APK.
+import os
+def type_field(label, value):
+    screen(label)
+    time.sleep(.8)
+    for char in value:
+        adb('input','text',char)
+        time.sleep(.12)
+    if 'mInputShown=true' in adb('dumpsys','input_method'):
+        adb('input','keyevent','4')
+
+screen('Department account')
+type_field('HTTPS server URL','http://127.0.0.1:8000')
+type_field('Account ID','operator')
+type_field('Password',os.environ['CSTE_TEST_PASS'])
+screen('Log in')
+screen('Administration')
+screen('Students and search',False)
+screen('Structure and subjects',False)
+screen('Audit log')
+screen('Recent operations',False)
+adb('input','keyevent','4')
+time.sleep(.8)
+adb('input','keyevent','4')
+screen('Sign out')
+screen('Log in',False)
+print('Connected owner smoke passed')

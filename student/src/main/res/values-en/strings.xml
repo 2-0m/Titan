@@ -11,7 +11,8 @@
     <string name="welcome">Plan your study tasks and read files on this device. Change language and appearance in Account.</string>
     <string name="next">Continue</string>
     <string name="signin">Sign in</string>
-    <string name="unavailable">University sign-in is unavailable. This preview never requests an email or password.</string>
+    <string name="unavailable">Use your department invitation or continue locally without an account.</string>
+    <string name="portal">Department account</string>
     <string name="guest">Continue as guest</string>
     <string name="preview">Independent preview</string>
     <string name="local">Guest · On this device</string>
@@ -52,7 +53,7 @@
     <string name="close">Close</string>
     <string name="limit">You reached the limit of 100 local tasks.</string>
     <string name="loading">Opening document…</string>
-    <string name="version">CSTE Student  ·  0.2</string>
+    <string name="version">CSTE Student  ·  0.3</string>
     <string name="credits">Independent student preview without official endorsement. Developed within Titan by DarkPs / FanuonAI. Original rights reserved.</string>
     <string name="rights">Modified Titan preview by CSTE Student\nDarkPs / FanuonAI · Ps-NC 1.0\nhttps://github.com/dark-ps/Titan\nhttps://github.com/dark-ps/Titan/blob/main/webui/LICENSE</string>
 </resources>
