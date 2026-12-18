@@ -18,13 +18,16 @@ Status labels: accepted = confirmed product requirement; proposed = implementati
 - The temporary CSTE Student identity uses a separate Android application module in the upstream staged project. Java 17, Gradle 8.7, SDK 34 and AGP 8.5.2 are preserved. The original :app remains the reference for Titan engine integration. No remote student interface to that engine has been approved.
 - Local guest access stores no credentials. All users of the same guest profile can see its checklist. Guest mode does not confer any academic membership or appointment.
 
-## Proposed technical choices (not implemented)
-- Independent Python API (FastAPI if compatible), PostgreSQL production, SQLite development, migrations via appropriate ORM; platform-appropriate local file storage with Room/SQLite on native Android.
-- Web admin via protected API; optional hosting on cybertach.cv; FCM for notifications only if approved; no Firebase database requirement.
-- Owner/Super Admin/Stage Admin/Group Admin/Content Editor/Reviewer/Student are proposed role labels; scope and least privilege are required, exact policy to validate before P03.
+## P03 choices · 2026-12-18
+
+- Accepted stack per owner request: separate Python FastAPI service, PostgreSQL production target, SQLite development, SQLAlchemy and Alembic. No commercial service or deployment.
+- Implementation defaults for private testing: locally bootstrap one Owner. Administrator-issued one-time invitation binds to a pending account. Verify identity outside the application before privately handing over recovery codes. Public self-registration is absent. Recovery for the sole owner requires a separately reviewed operational procedure before launch.
+- Owner outranks Super Admin, followed by Stage Admin, custom roles, Content Editor, Representative and Student. Only global administrators can assign, replace or withdraw grants below their rank. A representative appointment records a duty, not administrative authority. The Representative role is a distinct scoped read grant. Custom permission sets compose a closed vocabulary of API capabilities. No custom code or arbitrary command execution.
+- No fixed section or group names. Unit hierarchy: up to four stages, configurable shifts such as morning/evening, sections and groups. Names are database content. Transfers invalidate sessions, end appointments and require explicit removal of administrative grants first.
+- Opaque tokens with rotation, ten-minute access and seven-day maximum session. Argon2id verifier, no reversible password encryption. Android keeps tokens in memory, permits offline local exit and does not persist credentials. Guest data remains outside the portal.
+- The separate preview package app.cste.student.preview.p03 protects the existing P02 installation from signing-key conflicts. Release ID, signing and upgrade migration remain undecided.
 
 ## Pending decisions
-- Confirm final application ID and distribution scope before release. The provisional preview ID is app.cste.student.preview.
-- Identity enrollment/invitation and data-retention policy; exact stage/section/shift configuration, verified courses and ministerial subjects.
-- Production hosting, domain/DNS, transport, backups, AI provider budget/privacy, signing keys and release permissions.
-- Final product name and any university branding permissions. Do not claim official affiliation or use restricted brand assets without permission.
+
+- Validate this policy matrix, recovery and owner succession, retention, revocation while offline, rate limits, enrollment sources and import handling with the department before a pilot.
+- Institutional hosting, TLS, keys, backups, external AI consent, authoritative subjects, branding and permissions. No official endorsement.

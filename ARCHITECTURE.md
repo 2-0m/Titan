@@ -1,11 +1,19 @@
-# Architecture — proposed implementation, subject to audit
+# Architecture — verified baselines and future design
 
 ## Existing repository evidence
 As of 2026-12-18 the main branch lists App-Android-Here/Titan-apk-source.zip (16,212,356 bytes), Python launcher/main.py, model.py, api/, core/, services/, interpreter/, ps/, and webui/. P01 verified a Java/WebView and Chaquopy debug build on the development branch. See [build evidence](PROGRESS.md) and [license boundaries](docs/SOURCE_ANALYSIS.md). Release and device behavior remain unverified. README.md documents a Python agent/web interface with local persistence, model providers, external tools and feedback. This is not proof of a secure multi-tenant production API. Read LICENSE and webui/LICENSE before code reuse.
 
-## P02 preview boundary
+## Historical P02 preview boundary
 
 The [editable student module](student/README.md) joins the same staged Gradle project. Its isolated APK does not depend on :app. No WebView, background service, network permission, privileged bridge or external model call is available to the guest. The PDF renderer uses temporary local read access. Guest checklist data resides in private preferences, excluded from backup. Before enabling accounts, separate guest data from each authenticated identity. Cached schedules, server APIs, scoped roles and restricted inference remain planned.
+
+## Implemented P03 boundary · 2026-12-18
+
+The editable :student module continues to exclude :app and the Titan service, WebView and tools. The only requested Android permission is INTERNET. The non-exported Portal activity performs authenticated requests on a serial worker and keeps opaque credentials in memory. Shared preferences remember the origin but no tokens or password. A separate loopback-only Debug exception permits a local USB reverse tunnel on port 8000. The production policy requires HTTPS, validates platform trust and rejects redirects. The guest reader and checklist have no upload or synchronization code. Only administrators with roster capabilities can explicitly select an administrative spreadsheet for preview. Do not reuse this path for materials.
+
+[FastAPI](academic/main.py) is a separate process with no Titan imports. SQLAlchemy Core uses the [revisioned schema](academic/schema_v1.py) through Alembic. SQLite uses BEGIN IMMEDIATE. PostgreSQL uses an advisory transaction lock for the policy check and write, including refresh rotation. This deliberately favors correctness over high concurrency. Benchmark and subdivide locks before institution-wide rollout. Shared rate counters reside in the same database. Production startup requires PostgreSQL and refuses HTTP. Use a trusted TLS proxy, a restricted forwarded-header policy and verified database TLS. The [API](academic/README.md) and [ERD](academic/ERD.md) cover capabilities, data flow and table relationships.
+
+The API re-evaluates scoped grants on each request. Users reference one current academic unit. Scope ancestry is computed from stored parent IDs. Appointments have independent effective and end timestamps. A promotion or demotion replaces one grant transactionally. Privileged account changes, transfers, password changes and detected token reuse revoke applicable sessions. Server audit rows contain IDs, action and time, without student file contents or credentials. Account management, role assignment, invite redemption and audit are implemented. Common schedules, course content, notification delivery and AI remain separate later work.
 
 ## Target design
 Android client -> HTTPS academic API -> central relational DB
@@ -20,7 +28,7 @@ Use app-specific private storage and a compatible metadata database (Room/SQLite
 Shared documents: authorized editors publish metadata, subject, audience and a vetted external HTTPS source URL, not file contents; students actively download to their own devices. Validate redirects/content type/size and prevent unsafe URLs and executable content. Do not use public links for private records. Private imports never upload automatically. No central file storage or cloud synchronization of private study materials.
 
 ### Central data and API
-No Supabase. Suggested path: reuse compatible Python components and an independent API with FastAPI if justified, relational PostgreSQL production storage, SQLite local development if appropriate, SQLAlchemy/Alembic if compatible. Do not declare these chosen or operational before source audit. Use migrations and transactional writes.
+No Supabase. P03 uses the independent FastAPI and SQLAlchemy stack above. PostgreSQL is the production target, with no production deployment. Use migrations and transactional writes.
 Entities: users, student_profiles, roles, permissions, role_assignments (scoped), representative_appointments (scope and lifecycle), academic_years/terms/stages/sections/groups, enrollments, subjects, schedules, exams, announcements, assignments, material_links, notifications, allowed administrative actions, audit_events, app_settings and app_versions. Minimize student PII; restrict privileged listing, avoid live student data in development.
 Authenticate with server-managed sessions or short-lived tokens + revocable refresh rotation as appropriate; secure password hashing, rate limits, TLS, credential storage via platform secure storage, revocation and server-side authorization for every endpoint. Roles and appointments must not be accepted from untrusted clients. Separate ownership, scope, effective permissions, role history, and audit record. Manage account suspension and reassignment transactionally. Privileged actions require explicit actor permission, scope, validation and audit; only typed commands, never shell/code on devices.
 

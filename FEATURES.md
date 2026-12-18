@@ -1,6 +1,6 @@
 # Features and acceptance criteria
 
-The table defines the target. P02 provides an offline guest preview with bilingual navigation, device calendar, local checklist and temporary PDF reading. Guest mode does not authenticate a student. No roster, published schedule, server assignments, notifications, personal library database or AI results are simulated. See [PROGRESS.md](PROGRESS.md) for evidence.
+The table defines the target. P02 provides an offline guest preview with bilingual navigation, device calendar, local checklist and temporary PDF reading. Guest mode does not authenticate a student. P03 adds real account admission and an independent Android administration portal for authorized accounts. See [the API](academic/README.md) for the scope policy and [the ERD](academic/ERD.md) for the data model. No published schedule, server assignments, notifications, personal library database or AI results are simulated. See [PROGRESS.md](PROGRESS.md) for evidence.
 
 | Area | MVP behavior |
 |---|---|
