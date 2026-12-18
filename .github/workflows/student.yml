@@ -1,0 +1,103 @@
+name: P03 student preview
+on:
+  push:
+    branches: [develop/cste-student]
+    paths: ['student/**', '.github/workflows/student.yml']
+permissions:
+  contents: read
+jobs:
+  student:
+    if: github.repository == '2-0m/Titan' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+          cache-disabled: true
+      - name: Stage and build
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-34' 'build-tools;34.0.0'
+          python -I student/prepare.py "$RUNNER_TEMP/titan"
+          cd "$RUNNER_TEMP/titan"
+          gradle --no-daemon --continue --console=plain :student:assembleDebug :student:testDebugUnitTest :student:lintDebug
+      - name: Inspect reports
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/titan/student/build"
+          grep '<testsuite ' test-results/testDebugUnitTest/*.xml
+          grep -E 'Warning:|Error:|errors?,|No issues' reports/lint-results-debug.txt || true
+      - name: Verify student package
+        run: |
+          apk="$RUNNER_TEMP/titan/student/build/outputs/apk/debug/student-debug.apk"
+          echo "APK=$apk" >> "$GITHUB_ENV"
+          tools="$ANDROID_HOME/build-tools/34.0.0"
+          "$tools/apksigner" verify "$apk"
+          "$tools/aapt" dump permissions "$apk" | tee permissions.txt
+          grep -F "android.permission.INTERNET" permissions.txt
+          if grep 'uses-permission' permissions.txt | grep -v 'android.permission.INTERNET'; then exit 1; fi
+          unzip -Z1 "$apk" > entries.txt
+          if grep -Ei 'backend.zip|chaquopy|^lib/|^assets/' entries.txt; then exit 1; fi
+          sha256sum "$apk"
+      - name: Boot API 34 and exercise guest navigation offline
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sudo chmod 666 /dev/kvm
+          image='system-images;android-34;google_apis;x86_64'
+          sdkmanager 'emulator' 'platform-tools' "$image"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --name cste --package "$image" --device pixel_5 --path "$ANDROID_AVD_HOME/cste.avd"
+          test -f "$ANDROID_AVD_HOME/cste.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/cste.avd\ntarget=android-34\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/cste.ini"
+          emulator -list-avds | grep cste
+          emulator -avd cste -no-snapshot -no-window -no-audio -gpu swiftshader_indirect -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'tail -n 12 "$RUNNER_TEMP/emulator.log"; adb emu kill || true' EXIT
+          pid=$!
+          for i in {1..80}; do
+            kill -0 "$pid"
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb shell input keyevent 82
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell cmd uimode night no
+          adb install "$APK"
+          adb shell am start -W -n app.cste.student.preview.p03/app.cste.student.StudentActivity
+          sleep 3
+          adb shell dumpsys activity activities | grep -E 'ResumedActivity.*app.cste.student|topResumedActivity.*app.cste.student'
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          export CSTE_ENV=test
+          export CSTE_TEST_PASS="$(python -c 'import secrets;print(secrets.token_hex(9))')"
+          echo "::add-mask::$CSTE_TEST_PASS"
+          pushd academic
+          python -m pip install -q -r requirements.txt
+          python -m alembic upgrade head
+          python -c 'from bootstrap import bootstrap; import os; bootstrap("operator",os.environ["CSTE_TEST_PASS"])'
+          python -m uvicorn main:app --host 127.0.0.1 --port 8000 --no-access-log &
+          popd
+          adb reverse tcp:8000 tcp:8000
+          python student/smoke.py || { adb logcat -b crash -d | tail -n 40; exit 1; }
+      - name: Seal private review copy
+        if: hashFiles('student/review.pem') != ''
+        run: |
+          openssl cms -encrypt -binary -aes256 -in "$APK" -outform DER -out "$RUNNER_TEMP/student.cms" student/review.pem
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('student/review.pem') != ''
+        with:
+          name: encrypted-review
+          path: ${{ runner.temp }}/student.cms
+          retention-days: 1

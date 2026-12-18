@@ -1,0 +1,44 @@
+name: Academic API integration
+on:
+  push:
+    branches: [develop/cste-student]
+    paths: ['academic/**', '.github/workflows/academic.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == '2-0m/Titan' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: academic
+    env:
+      CSTE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: SQLite
+        env:
+          DATABASE_URL: sqlite:///p03_test
+        run: |
+          python -m alembic upgrade head
+          python -m pytest -q
+          python -m alembic downgrade base
+      - name: Ephemeral PostgreSQL
+        env:
+          DATABASE_URL: postgresql+psycopg:///p03_test
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres createuser "$USER"
+          sudo -u postgres createdb -O "$USER" p03_test
+          python -m alembic upgrade head
+          python -m pytest -q
+          python -m alembic downgrade base
+          python -m alembic upgrade head
+          python -m alembic check

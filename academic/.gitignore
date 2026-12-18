@@ -1,0 +1,8 @@
+*.db*
+.env*
+__pycache__/
+.venv/
+.pytest_cache/
+*.xlsx
+*.pem
+p03_test
