@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 def adb(*args):
     return subprocess.check_output(['adb', 'shell', *args], text=True, timeout=25)
 
-def screen(label, tap=True):
+def screen(label, tap=True, checked=None):
     for attempt in range(5):
         time.sleep(.6)
         try:
@@ -18,6 +18,8 @@ def screen(label, tap=True):
             continue
         for node in tree.iter('node'):
             if label.casefold() in (node.get('text','').casefold(),node.get('content-desc','').casefold()):
+                if checked is not None and node.get('checked') != checked:
+                    continue
                 print('Found',label,flush=True)
                 if tap:
                     a,b,c,d=map(int,re.findall(r'\d+',node.get('bounds')))
@@ -33,9 +35,11 @@ screen('متابعة')
 screen('المتابعة كضيف')
 screen('التحاضير')
 screen('إضافة تحضير')
-adb('input','text','Review')
+time.sleep(1.4)
+time.sleep(.8)
+adb('input','text','777')
 screen('حفظ')
-screen('Review')
+screen('777')
 screen('المكتبة')
 screen('فتح ملف PDF',False)
 screen('الجداول')
@@ -50,7 +54,7 @@ screen('English')
 screen('Dark mode')
 screen('Light mode',False)
 screen('Tasks')
-screen('Review',False)
+screen('777',False,checked='true')
 screen('Account')
 screen('Leave guest mode')
 screen('Sign in',False)
