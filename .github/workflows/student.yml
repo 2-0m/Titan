@@ -1,0 +1,79 @@
+name: P02 student preview
+on:
+  push:
+    branches: [develop/cste-student]
+    paths: ['student/**', '.github/workflows/student.yml']
+permissions:
+  contents: read
+jobs:
+  student:
+    if: github.repository == '2-0m/Titan' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+          cache-disabled: true
+      - name: Stage and build
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-34' 'build-tools;34.0.0'
+          python -I student/prepare.py "$RUNNER_TEMP/titan"
+          cd "$RUNNER_TEMP/titan"
+          gradle --no-daemon --continue --console=plain :student:assembleDebug :student:testDebugUnitTest :student:lintDebug
+      - name: Inspect reports
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/titan/student/build"
+          grep '<testsuite ' test-results/testDebugUnitTest/*.xml
+          grep -E 'Warning:|Error:|errors?,|No issues' reports/lint-results-debug.txt || true
+      - name: Verify student package
+        run: |
+          apk="$RUNNER_TEMP/titan/student/build/outputs/apk/debug/student-debug.apk"
+          echo "APK=$apk" >> "$GITHUB_ENV"
+          tools="$ANDROID_HOME/build-tools/34.0.0"
+          "$tools/apksigner" verify "$apk"
+          "$tools/aapt" dump permissions "$apk" | tee permissions.txt
+          if grep -q 'uses-permission' permissions.txt; then exit 1; fi
+          unzip -Z1 "$apk" > entries.txt
+          if grep -Ei 'backend.zip|chaquopy|^lib/|^assets/' entries.txt; then exit 1; fi
+          sha256sum "$apk"
+      - name: Boot API 34 and exercise guest navigation offline
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sudo chmod 666 /dev/kvm
+          image='system-images;android-34;google_apis;x86_64'
+          sdkmanager 'emulator' 'platform-tools' "$image"
+          echo no | avdmanager create avd --name cste --package "$image" --device pixel_5
+          emulator -avd cste -no-snapshot -no-window -no-audio -gpu swiftshader_indirect -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'tail -n 12 "$RUNNER_TEMP/emulator.log"; adb emu kill || true' EXIT
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done'
+          adb shell input keyevent 82
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell cmd uimode night no
+          adb install "$APK"
+          adb shell am start -W -n app.cste.student.preview/app.cste.student.StudentActivity
+          sleep 3
+          adb shell dumpsys activity activities | grep -E 'ResumedActivity.*app.cste.student|topResumedActivity.*app.cste.student'
+          python student/smoke.py
+      - name: Seal private review copy
+        if: hashFiles('student/review.pem') != ''
+        run: |
+          openssl cms -encrypt -binary -aes256 -in "$APK" -outform DER -out "$RUNNER_TEMP/student.cms" student/review.pem
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('student/review.pem') != ''
+        with:
+          name: encrypted-review
+          path: ${{ runner.temp }}/student.cms
+          retention-days: 1
