@@ -1,7 +1,7 @@
 # Architecture — proposed implementation, subject to audit
 
 ## Existing repository evidence
-As of 2026-12-18 the main branch lists App-Android-Here/Titan-apk-source.zip (16,212,356 bytes), Python launcher/main.py, model.py, api/, core/, services/, interpreter/, ps/, and webui/. The Android archive contents, framework, buildability, and license have NOT been validated. README.md documents a Python agent/web interface with local persistence, model providers, external tools and feedback. This is not proof of a secure multi-tenant production API. Read LICENSE and webui/LICENSE before code reuse.
+As of 2026-12-18 the main branch lists App-Android-Here/Titan-apk-source.zip (16,212,356 bytes), Python launcher/main.py, model.py, api/, core/, services/, interpreter/, ps/, and webui/. P01 verified a Java/WebView and Chaquopy debug build on the development branch. See [build evidence](PROGRESS.md) and [license boundaries](docs/SOURCE_ANALYSIS.md). Release and device behavior remain unverified. README.md documents a Python agent/web interface with local persistence, model providers, external tools and feedback. This is not proof of a secure multi-tenant production API. Read LICENSE and webui/LICENSE before code reuse.
 
 ## Target design
 Android client -> HTTPS academic API -> central relational DB
