@@ -4,6 +4,7 @@ on:
     branches: [develop/cste-student]
     paths:
       - .github/workflows/p01.yml
+      - docs/BaselineTest.java
       - docs/stage_titan.py
       - docs/inspect_titan.py
 permissions:
@@ -41,6 +42,8 @@ jobs:
       - name: Debug, tests and lint
         run: |
           cd "$RUNNER_TEMP/titan"
+          install -D "$GITHUB_WORKSPACE/docs/BaselineTest.java" app/src/test/java/com/dark/ps/BaselineTest.java
+          echo "dependencies { testImplementation 'junit:junit:4.13.2' }" >> app/build.gradle
           gradle --no-daemon --continue --console=plain -PbuildPython="$(command -v python)" :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
       - name: Report local outputs
         if: always() && steps.stage.outcome == 'success'
@@ -50,7 +53,8 @@ jobs:
             sha256sum app/build/outputs/apk/debug/app-debug.apk
           fi
           find app/build -type f -name METADATA -path '*dist-info*' -exec grep -HE '^(Name|Version|License-Expression|License): ' {} + | cut -c1-180 || true
-          find app/build/test-results -name '*.xml' -print 2>/dev/null || true
+          find app/build/test-results -name '*.xml' -exec grep '<testsuite ' {} + || true
           if test -f app/build/reports/lint-results-debug.txt; then
             grep -E 'Error:|Warning:|errors?, [0-9]+ warnings?' app/build/reports/lint-results-debug.txt || true
+            if grep -q 'Error:' app/build/reports/lint-results-debug.txt; then exit 1; fi
           fi

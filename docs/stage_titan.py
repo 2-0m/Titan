@@ -42,6 +42,19 @@ def stage(src, dest):
     rebuilt, errors = inspect_zip(files[ASSET])
     if errors or rebuilt != tree or pack(rebuilt) != files[ASSET]:
         raise ValueError("Repack verification failed")
+    # CSTE Student P01: preserve API 29+ style and the exact night-mode values.
+    styles = "app/src/main/res/values/styles.xml"
+    item = b'        <item name="android:forceDarkAllowed">false</item>\n'
+    activity = "app/src/main/java/com/dark/ps/MainActivity.java"
+    old = b'"dark".equals(t) ? 2 : "light".equals(t) ? 1 : 0);'
+    new = (b'"dark".equals(t) ? android.app.UiModeManager.MODE_NIGHT_YES :\n'
+           b'                "light".equals(t) ? android.app.UiModeManager.MODE_NIGHT_NO :\n'
+           b'                android.app.UiModeManager.MODE_NIGHT_AUTO);')
+    if files[styles].count(item) != 1 or files[activity].count(old) != 1:
+        raise ValueError("Unexpected theme inputs")
+    files["app/src/main/res/values-v29/styles.xml"] = files[styles]
+    files[styles] = files[styles].replace(item, b"")
+    files[activity] = files[activity].replace(old, new)
     dest.mkdir(mode=0o700, exist_ok=False)
     for name, content in files.items():
         path = dest / name
