@@ -7,9 +7,12 @@ PROD = os.getenv("CSTE_ENV", "production") == "production"
 if os.getenv("CSTE_ENV", "production") not in ("development", "test", "production"):
     raise RuntimeError("Unknown CSTE_ENV")
 if PROD and not URL.startswith("postgresql+psycopg://"):
-    raise RuntimeError("Production requires PostgreSQL. Set CSTE_ENV=development for local use.")
+    raise RuntimeError(
+        "Production requires PostgreSQL. Set CSTE_ENV=development for local use."
+    )
 engine = create_engine(URL, pool_pre_ping=True, hide_parameters=True)
 if engine.dialect.name == "sqlite":
+
     @event.listens_for(engine, "connect")
     def configure(conn, _):
         conn.execute("PRAGMA foreign_keys=ON")
