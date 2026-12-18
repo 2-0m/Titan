@@ -3,6 +3,10 @@
 ## Existing repository evidence
 As of 2026-12-18 the main branch lists App-Android-Here/Titan-apk-source.zip (16,212,356 bytes), Python launcher/main.py, model.py, api/, core/, services/, interpreter/, ps/, and webui/. P01 verified a Java/WebView and Chaquopy debug build on the development branch. See [build evidence](PROGRESS.md) and [license boundaries](docs/SOURCE_ANALYSIS.md). Release and device behavior remain unverified. README.md documents a Python agent/web interface with local persistence, model providers, external tools and feedback. This is not proof of a secure multi-tenant production API. Read LICENSE and webui/LICENSE before code reuse.
 
+## P02 preview boundary
+
+The [editable student module](student/README.md) joins the same staged Gradle project. Its isolated APK does not depend on :app. No WebView, background service, network permission, privileged bridge or external model call is available to the guest. The PDF renderer uses temporary local read access. Guest checklist data resides in private preferences, excluded from backup. Before enabling accounts, separate guest data from each authenticated identity. Cached schedules, server APIs, scoped roles and restricted inference remain planned.
+
 ## Target design
 Android client -> HTTPS academic API -> central relational DB
                                     -> restricted AI adapter -> approved model provider (optional)

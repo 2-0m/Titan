@@ -13,13 +13,18 @@ Status labels: accepted = confirmed product requirement; proposed = implementati
 - D08 — Administrative commands are predefined authorized actions, not remote shell/device control. No secrets embedded in client. No arbitrary Titan tool exposure. External AI analysis requires informed opt-in for selected content.
 - D09 — Separate development branch and review before merging. No real student data or credentials in public GitHub.
 
+## Verified P02 implementation · 2026-12-18
+
+- The temporary CSTE Student identity uses a separate Android application module in the upstream staged project. Java 17, Gradle 8.7, SDK 34 and AGP 8.5.2 are preserved. The original :app remains the reference for Titan engine integration. No remote student interface to that engine has been approved.
+- Local guest access stores no credentials. All users of the same guest profile can see its checklist. Guest mode does not confer any academic membership or appointment.
+
 ## Proposed technical choices (not implemented)
 - Independent Python API (FastAPI if compatible), PostgreSQL production, SQLite development, migrations via appropriate ORM; platform-appropriate local file storage with Room/SQLite on native Android.
 - Web admin via protected API; optional hosting on cybertach.cv; FCM for notifications only if approved; no Firebase database requirement.
 - Owner/Super Admin/Stage Admin/Group Admin/Content Editor/Reviewer/Student are proposed role labels; scope and least privilege are required, exact policy to validate before P03.
 
 ## Pending decisions
-- Select Android framework/toolchain after inspecting archive; determine licensing and reuse feasibility.
+- Confirm final application ID and distribution scope before release. The provisional preview ID is app.cste.student.preview.
 - Identity enrollment/invitation and data-retention policy; exact stage/section/shift configuration, verified courses and ministerial subjects.
 - Production hosting, domain/DNS, transport, backups, AI provider budget/privacy, signing keys and release permissions.
 - Final product name and any university branding permissions. Do not claim official affiliation or use restricted brand assets without permission.

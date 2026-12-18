@@ -4,7 +4,7 @@ Mark complete only with verified code/build/test evidence and update PROGRESS.md
 
 - [x] P00 — persistent project context: project brief, agent instructions, decisions, architecture, feature plan, roadmap and progress.
 - [x] P01 — inspect Android archive safely and source structure; verify all relevant licenses; identify dependencies, build toolchain and existing backend/AI interfaces. Document source and security audit; attempt reproducible isolated baseline build if safe and possible. Report if source is incomplete, binary-only or incompatible. Do not choose a new framework silently.
-- [ ] P02 — establish maintainable source tree and development environment; fix baseline build, introduce independent CSTE identity and Arabic/English navigation shell. Use synthetic fixtures; preserve licenses and upstream source.
+- [x] P02 — establish maintainable source tree and development environment; fix baseline build, introduce independent CSTE identity and Arabic/English navigation shell. Use synthetic fixtures; preserve licenses and upstream source.
 - [ ] P03 — central API, migrations, account and academic model, scoped RBAC, representative lifecycle, admin action audit. Verify cross-scope isolation, revocation and authorization tests. No live student records.
 - [ ] P04 — private local library, metadata persistence, import/read/export/delete, per-account isolation, offline behavior. No central uploads. Test airplane mode/device storage failures and uninstall/export implications.
 - [ ] P05 — schedules, exams, preparation, notices, approved shared links and cache sync. Integrate scoped admin UI and onboarding; verify all student/administrator flows.
@@ -13,4 +13,4 @@ Mark complete only with verified code/build/test evidence and update PROGRESS.md
 - [ ] P08 — security review, accessibility/performance tests, signed release build, backups/restore drills, pilot with selected students, rollout. Approval required for production or paid resources.
 
 ## Next task
-P02 is pending. Preserve the [verified baseline](PROGRESS.md) and [license boundaries](docs/DEPENDENCIES.md). Review remaining lint warnings and run a controlled device smoke test before changing navigation.
+P03 is pending. Confirm enrollment, revocation, role labels and scope boundaries before connecting accounts. Preserve the [offline guest preview](student/README.md) and [verification history](PROGRESS.md). No production deployment or public APK distribution approved.

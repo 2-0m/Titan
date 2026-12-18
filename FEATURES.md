@@ -1,6 +1,6 @@
 # Features and acceptance criteria
 
-All entries below are planned; see PROGRESS.md for actual implementation evidence.
+The table defines the target. P02 provides an offline guest preview with bilingual navigation, device calendar, local checklist and temporary PDF reading. Guest mode does not authenticate a student. No roster, published schedule, server assignments, notifications, personal library database or AI results are simulated. See [PROGRESS.md](PROGRESS.md) for evidence.
 
 | Area | MVP behavior |
 |---|---|
