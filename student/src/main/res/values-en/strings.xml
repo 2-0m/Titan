@@ -18,7 +18,7 @@
     <string name="today">Today</string>
     <string name="study">Study plan</string>
     <string name="start">Add a task to start planning.</string>
-    <string name="progress">%1$d of %2$d complete</string>
+    <string name="progress">Completed · %1$d / %2$d</string>
     <string name="quick">Quick access</string>
     <string name="settings">Display preferences</string>
     <string name="language">العربية</string>
@@ -33,7 +33,6 @@
     <string name="remove">Delete</string>
     <string name="clear">Delete this task?</string>
     <string name="empty">No tasks yet</string>
-    <string name="personal">Personal tasks</string>
     <string name="note">Local checklist, separate from department assignments.</string>
     <string name="dates">Your week</string>
     <string name="nodata">Department schedule unavailable</string>
@@ -53,7 +52,7 @@
     <string name="close">Close</string>
     <string name="limit">You reached the limit of 100 local tasks.</string>
     <string name="loading">Opening document…</string>
-    <string name="about">About this preview</string>
     <string name="version">CSTE Student  ·  0.2</string>
     <string name="credits">Independent student preview without official endorsement. Developed within Titan by DarkPs / FanuonAI. Original rights reserved.</string>
+    <string name="rights">Modified Titan preview by CSTE Student\nDarkPs / FanuonAI · Ps-NC-1.0\nhttps://github.com/dark-ps/Titan\nhttps://github.com/2-0m/Titan/blob/develop/cste-student/webui/LICENSE</string>
 </resources>

@@ -1,4 +1,5 @@
 """Select the student app in a disposable P01 build; never edit the archive."""
+import shutil
 import sys
 from pathlib import Path
 
@@ -12,6 +13,5 @@ settings = build / 'settings.gradle'
 with settings.open('a', encoding='utf8') as out:
     out.write("\ninclude ':student'\nproject(':student').projectDir = new File(settingsDir, 'student')\n")
 # Stage editable sources into the same Gradle project as the original :app.
-import shutil
 shutil.copytree(root / "src", build / "student/src")
 shutil.copyfile(root / "build.gradle", build / "student/build.gradle")

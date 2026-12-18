@@ -239,7 +239,14 @@ public final class StudentActivity extends Activity {
         fill.setCornerRadius(dp(26));
         panel.setBackground(fill);
         pad(panel,22,24);
-        add(panel,label(getString(title),15,LIME,true),0);
+        if(page==INTRO) {
+            ImageView campus=new ImageView(this);
+            campus.setImageResource(R.drawable.campus);
+            campus.setAdjustViewBounds(true);
+            campus.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            add(panel,campus,0);
+        }
+        add(panel,label(getString(title),15,LIME,true),page==INTRO?16:0);
         add(panel,label(subtitle,25,Color.WHITE,true),9);
         add(body,panel,24);
         return panel;
@@ -290,6 +297,9 @@ public final class StudentActivity extends Activity {
             render(LOGIN);
         }),12);
         add(body,label(getString(R.string.version),15,ink,true),24);
+        TextView rights=label(getString(R.string.rights),13,muted,false);
+        rights.setTextIsSelectable(true);
+        add(body,rights,8);
         add(body,label(getString(R.string.credits),14,muted,false),6);
     }
 

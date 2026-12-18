@@ -33,7 +33,6 @@
     <string name="remove">حذف</string>
     <string name="clear">حذف هذا التحضير؟</string>
     <string name="empty">ما عندك تحاضير بعد</string>
-    <string name="personal">تحاضير شخصية</string>
     <string name="note">هذه القائمة محلية ولا تمثل تكليفات القسم.</string>
     <string name="dates">أسبوعك الدراسي</string>
     <string name="nodata">جدول القسم غير متاح</string>
@@ -53,7 +52,7 @@
     <string name="close">إغلاق</string>
     <string name="limit">وصلت إلى حد 100 تحضير محلي.</string>
     <string name="loading">جارٍ فتح الملف…</string>
-    <string name="about">حول النسخة</string>
     <string name="version">CSTE Student  ·  0.2</string>
     <string name="credits">تطبيق طلابي مستقل، غير معتمد رسمياً. مبني ضمن مشروع Titan من DarkPs / FanuonAI. حقوق المطور محفوظة.</string>
+    <string name="rights">نسخة معدّلة من Titan ضمن مشروع CSTE Student\nDarkPs / FanuonAI · Ps-NC-1.0\nhttps://github.com/dark-ps/Titan\nhttps://github.com/2-0m/Titan/blob/develop/cste-student/webui/LICENSE</string>
 </resources>
