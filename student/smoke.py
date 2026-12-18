@@ -10,17 +10,21 @@ def screen(label, tap=True):
     for attempt in range(5):
         time.sleep(.6)
         try:
-            xml=adb('uiautomator', 'dump', '/dev/tty')
-            tree=ET.fromstring(xml[xml.index('<?xml'):xml.index('</hierarchy>')+12])
-        except (ValueError,ET.ParseError,subprocess.CalledProcessError):
+            adb('uiautomator', 'dump', '/data/local/tmp/cste.xml')
+            xml=adb('cat','/data/local/tmp/cste.xml')
+            tree=ET.fromstring(xml.strip())
+        except (ValueError,ET.ParseError,subprocess.CalledProcessError) as e:
+            print(str(e)[:140])
             continue
         for node in tree.iter('node'):
-            if label in (node.get('text'),node.get('content-desc')):
+            if label.casefold() in (node.get('text','').casefold(),node.get('content-desc','').casefold()):
                 print('Found',label,flush=True)
                 if tap:
                     a,b,c,d=map(int,re.findall(r'\d+',node.get('bounds')))
                     adb('input','tap',str((a+c)//2),str((b+d)//2))
                 return
+        if attempt==2:
+            adb('input','swipe','540','1300','540','450','400')
     if 'tree' in locals():
         print([node.get('text') for node in tree.iter('node') if node.get('text')])
     raise RuntimeError('Missing UI: '+label)

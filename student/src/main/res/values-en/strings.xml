@@ -54,5 +54,5 @@
     <string name="loading">Opening document…</string>
     <string name="version">CSTE Student  ·  0.2</string>
     <string name="credits">Independent student preview without official endorsement. Developed within Titan by DarkPs / FanuonAI. Original rights reserved.</string>
-    <string name="rights">Modified Titan preview by CSTE Student\nDarkPs / FanuonAI · Ps-NC-1.0\nhttps://github.com/dark-ps/Titan\nhttps://github.com/2-0m/Titan/blob/develop/cste-student/webui/LICENSE</string>
+    <string name="rights">Modified Titan preview by CSTE Student\nDarkPs / FanuonAI · Ps-NC 1.0\nhttps://github.com/dark-ps/Titan\nhttps://github.com/dark-ps/Titan/blob/main/webui/LICENSE</string>
 </resources>

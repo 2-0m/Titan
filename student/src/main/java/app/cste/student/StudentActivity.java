@@ -242,9 +242,9 @@ public final class StudentActivity extends Activity {
         if(page==INTRO) {
             ImageView campus=new ImageView(this);
             campus.setImageResource(R.drawable.campus);
-            campus.setAdjustViewBounds(true);
+            campus.setScaleType(ImageView.ScaleType.FIT_CENTER);
             campus.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            add(panel,campus,0);
+            panel.addView(campus,-1,dp(110));
         }
         add(panel,label(getString(title),15,LIME,true),page==INTRO?16:0);
         add(panel,label(subtitle,25,Color.WHITE,true),9);

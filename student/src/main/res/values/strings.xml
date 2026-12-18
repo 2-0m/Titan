@@ -54,5 +54,5 @@
     <string name="loading">جارٍ فتح الملف…</string>
     <string name="version">CSTE Student  ·  0.2</string>
     <string name="credits">تطبيق طلابي مستقل، غير معتمد رسمياً. مبني ضمن مشروع Titan من DarkPs / FanuonAI. حقوق المطور محفوظة.</string>
-    <string name="rights">نسخة معدّلة من Titan ضمن مشروع CSTE Student\nDarkPs / FanuonAI · Ps-NC-1.0\nhttps://github.com/dark-ps/Titan\nhttps://github.com/2-0m/Titan/blob/develop/cste-student/webui/LICENSE</string>
+    <string name="rights">نسخة معدّلة من Titan ضمن مشروع CSTE Student\nDarkPs / FanuonAI · Ps-NC 1.0\nhttps://github.com/dark-ps/Titan\nhttps://github.com/dark-ps/Titan/blob/main/webui/LICENSE</string>
 </resources>
