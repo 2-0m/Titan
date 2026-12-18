@@ -3,6 +3,7 @@ import re
 import secrets
 from fastapi import FastAPI, Request, Body, Header
 from hashlib import sha256
+from fastapi.openapi.utils import get_openapi
 from spreadsheet import parse
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
@@ -20,6 +21,23 @@ app = FastAPI(
     openapi_url=None if PROD else "/openapi.json",
     redoc_url=None,
 )
+
+
+def openapi():
+    if not app.openapi_schema:
+        schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
+        schema.setdefault("components", {})["securitySchemes"] = {
+            "Session": {"type": "http", "scheme": "bearer", "bearerFormat": "opaque"}
+        }
+        for path, methods in schema["paths"].items():
+            if path not in {"/login", "/refresh", "/redeem"}:
+                for operation in methods.values():
+                    operation["security"] = [{"Session": []}]
+        app.openapi_schema = schema
+    return app.openapi_schema
+
+
+app.openapi = openapi
 Login = Annotated[
     str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9._-]{2,47}$", max_length=48)
 ]
@@ -122,11 +140,28 @@ async def guard(request: Request, call_next):
             {"detail": "rate_limited"}, 429, headers={"Retry-After": "60"}
         )
     response = await call_next(request)
+    if response.status_code in (403, 409) and request.url.path.startswith("/admin"):
+        await run_in_threadpool(record_denial, request, response.status_code)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     if PROD:
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
     return response
+
+
+def record_denial(request, status):
+    # Never record submitted payloads, query strings, secrets or guessed target IDs.
+    with transaction() as db:
+        raw = request.headers.get("authorization", "")
+        if raw.startswith("Bearer "):
+            session = one(db, t.sessions, t.sessions.c.access == digest(raw[7:]))
+            if (
+                session
+                and not session.revoked
+                and min(session.deadline, session.expires) > now()
+            ):
+                route = getattr(request.scope.get("route"), "name", "admin")
+                log(db, session.user_id, f"admin.denied:{route}:{status}")
 
 
 @app.post("/login")

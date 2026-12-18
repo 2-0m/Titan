@@ -319,3 +319,20 @@ def test_pagination_and_oversized_input(base):
         ).status_code
         == 415
     )
+
+
+def test_openapi_and_scoped_denial_audit(base):
+    o, a, b, g, h, roles = base
+    schema = client.get("/openapi.json").json()
+    assert schema["paths"]["/admin"]["get"]["security"] == [{"Session": []}]
+    assert "security" not in schema["paths"]["/login"]["post"]
+    uid = create(o, "temp", g)
+    other = create(o, "outside", b)
+    action(o, uid, "grant", role=roles["Stage Admin"], scope=a)
+    scoped = login("temp")["access"]
+    action(scoped, other, "suspend", 403)
+    events = get(o, "/admin")["events"]
+    assert events[0]["actor"] == uid and events[0]["action"].startswith("admin.denied")
+    assert (
+        events[0]["target"] is None and events[0] not in get(scoped, "/admin")["events"]
+    )
