@@ -13,4 +13,4 @@ Mark complete only with verified code/build/test evidence and update PROGRESS.md
 - [ ] P08 — security review, accessibility/performance tests, signed release build, backups/restore drills, pilot with selected students, rollout. Approval required for production or paid resources.
 
 ## Next task
-P01. Inspect archive + source safely, establish a build report, license map, security risks and recommended reuse strategy. Create docs/SOURCE_ANALYSIS.md, docs/SECURITY_AUDIT.md and docs/BUILD_GUIDE.md when evidence exists; do not claim a working APK before building.
+Continue P01 from [the baseline](docs/BUILD_GUIDE.md). Verify remaining third-party rights and stage the tested file-only repack for an isolated build. See [progress](PROGRESS.md).
